@@ -1,1 +1,0 @@
-PASS: 162 unidades módulo 243; Lambda_4(3/5) < 2653/2000.

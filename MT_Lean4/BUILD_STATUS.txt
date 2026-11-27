@@ -1,7 +1,0 @@
-Lean: not installed
-Lake: not installed
-Elan: not installed
-GitHub DNS: unavailable
-
-Lean build attempt:
-bash: line 175: lake: command not found

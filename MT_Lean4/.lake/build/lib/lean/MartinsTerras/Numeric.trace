@@ -1,5 +1,0 @@
-{"log":
- [{"message":
-   ".> LEAN_PATH=.\\.\\.lake/packages\\Cli\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\batteries\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\Qq\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\aesop\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\proofwidgets\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\importGraph\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\LeanSearchClient\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\plausible\\.lake\\build\\lib\\lean;.\\.\\.lake/packages\\mathlib\\.lake\\build\\lib\\lean;.\\.\\.lake\\build\\lib\\lean c:\\Users\\user\\.elan\\toolchains\\leanprover--lean4---v4.19.0\\bin\\lean.exe .\\.\\.\\.\\MartinsTerras\\Numeric.lean -R .\\.\\.\\. -o .\\.\\.lake\\build\\lib\\lean\\MartinsTerras\\Numeric.olean -i .\\.\\.lake\\build\\lib\\lean\\MartinsTerras\\Numeric.ilean -c .\\.\\.lake\\build\\ir\\MartinsTerras\\Numeric.c --json",
-   "level": "trace"}],
- "depHash": "8747546326542546544"}
