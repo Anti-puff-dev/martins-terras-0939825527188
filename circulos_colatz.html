@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Círculos tangentes · Collatz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#182c32;font:15px/1.5 system-ui,sans-serif}main{width:min(1150px,94%);margin:32px auto}header,form,.row,footer{display:flex;gap:14px;align-items:center;flex-wrap:wrap}header,footer{justify-content:space-between}small{font:bold 11px monospace;letter-spacing:2px;color:#aa3627}h1{font:normal clamp(32px,5vw,55px)/1.1 Georgia;margin:8px 0 18px;letter-spacing:-1px}form{align-items:end;margin-bottom:18px}label{font-size:13px;font-weight:600}input,select,button{font:inherit;color:inherit;accent-color:#b83325}input[type=text],select,button{border:1px solid #cad1ce;border-radius:8px;padding:9px 12px;background:white;height:41px}input[type=text],select{display:block;margin-top:4px;font-size:15px;width:145px}button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#a33124}form button{background:#18363b;color:white;padding-inline:22px}section,details{background:white;border:1px solid #d6dbd6;border-radius:15px;overflow:hidden}.row,footer{padding:13px 18px}.row{border-bottom:1px solid #e6e9e6}.space{flex:1}#view{overflow:auto;height:clamp(350px,53vh,650px)}svg{display:block}footer{border-top:1px solid #e6e9e6}#step{flex:1;min-width:90px}#status{font-variant-numeric:tabular-nums;font-weight:600;overflow-wrap:anywhere}details{margin:14px 0;padding:15px 20px}summary{cursor:pointer;font-weight:600}p{max-width:85ch}code{display:block;background:#f4f6f5;padding:12px;border-radius:8px;overflow-wrap:anywhere}#seq{max-height:180px;overflow:auto;overflow-wrap:anywhere}#err{color:#ad2818}#stats{font-size:14px;overflow-wrap:anywhere}#zoom{width:94px}label:has(input[type=checkbox]){white-space:nowrap} @media(max-width:600px){main{margin:16px auto}.row,footer,form{gap:9px}.row,footer{padding:10px}#stats,#status{width:100%}header button{margin-bottom:12px}}
+</style>
+<main><header><div><small>GEOMETRIA DE COLLATZ &nbsp; / &nbsp; 01</small><h1>Círculos tangentes</h1></div><button id="save">Baixar SVG ↓</button></header>
+<form id="form"><label>Número inicial<input id="start" type="text" inputmode="numeric" value="3" maxlength="30"></label>
+<label>Altura<select id="scale"><option>Automática</option><option>Linear</option><option>Logarítmica</option></select></label>
+<label>Distância entre passos<select id="dist"><option value="2.5">2,5 unidades</option><option value="1">1 unidade</option><option value="1.5">1,5 unidade</option><option value="4">4 unidades</option></select></label>
+<button>Desenhar</button></form><div id="err" role="alert"></div>
+<section><div class="row"><span id="stats"></span><span class="space"></span><label><input id="dots" type="checkbox" checked> Pontos P</label><label><input id="guides" type="checkbox" checked> Guias</label><label><input type="checkbox" id="centers"> Centros C</label>
+<label style="color:#007569"><input id="tangent" type="checkbox" checked> Tangências T</label><label><input id="coords" type="checkbox" checked> Coordenadas</label><label>Zoom <input type="range" id="zoom" min="0" max="8" step=".25" value="0"></label><button id="fit">Ajustar</button></div>
+<div id="view"><svg xmlns="http://www.w3.org/2000/svg" id="plot" role="img" aria-label="Círculos tangentes"></svg></div>
+<footer><button id="prev" aria-label="Passo anterior">←</button><input aria-label="Último passo visível" type="range" id="step" min="0"><button id="next" aria-label="Próximo passo">→</button><span id="status"></span></footer></section>
+<details><summary>Sequência completa</summary><div id="seq"></div></details>
+<details><summary>Como o desenho é construído</summary>
+<p>Comece com n₀ positivo. Se n for par, divida por 2. Se for ímpar, calcule 3n + 1. Pare no primeiro 1. A posição x = kd aparece no eixo horizontal. O ponto Pₖ = (kd, f(nₖ)) usa a distância d escolhida acima.</p>
+<p>Na escala linear, f(n) = n. Na logarítmica, f(n) = log₂(1 + n). O modo automático usa logaritmos quando o máximo ultrapassa 64. Os pares (x, y) usam a escala exibida, com ponto decimal e até quatro casas. Tₖ é a tangência do círculo entre Pₖ e Pₖ₊₁. Passe o mouse sobre Pₖ para ver o inteiro original. Para ler pontos próximos, aumente o zoom e role o gráfico ou use o seletor de passos.</p>
+<p>Para a = f(nₖ) e b = f(nₖ₊₁), a circunferência passa por ambos os pontos e toca o eixo horizontal em (kd + h, 0). Igualando os raios calculados nos dois extremos e escolhendo a solução de menor raio, obtemos</p>
+<code>h = [ad − √(ab(d² + (a − b)²))] / (a − b)<br>r = (a² + h²) / (2a) &nbsp; · &nbsp; C = (kd + h, r)<br>(x − kd − h)² + (y − r)² = r²</code>
+<p>Se a = b, use h = d/2. O programa usa uma forma racionalizada para evitar perda de precisão.</p>
+
+<p>O cálculo usa BigInt e aceita até 30 dígitos. A geração é interrompida se não atingir 1 em 10.000 passos. O desenho usa coordenadas de ponto flutuante.</p></details></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), spiral=false, pi=Math.PI, tau=2*pi;
+let ns=[],pts=[],rings=[],paths=[],bounds,log,d;
+function generate(){
+ let raw=$('start').value.trim();
+ if(!/^[0-9]{1,30}$/.test(raw)||BigInt(raw)<1n){$('err').textContent='Digite um inteiro positivo com até 30 dígitos.';return}
+ let arr=[BigInt(raw)],peak=arr[0];
+ while(arr.at(-1)!==1n){
+  if(arr.length>10000){$('err').textContent='Limite de 10.000 passos atingido. O gráfico anterior foi mantido.';return}
+  let n=arr.at(-1),m=n%2n?3n*n+1n:n/2n;arr.push(m);if(m>peak)peak=m;
+ }
+ $('err').textContent='';ns=arr;d=+$('dist').value;
+ log=$('scale').selectedIndex===2||(!$('scale').selectedIndex&&peak>64n);
+ pts=ns.map((n,k)=>[k*d,log?Math.log2(1+Number(n)):Number(n)]);
+ rings=[];paths=[];bounds=[0,0,Math.max(1,(ns.length-1)*d),pts[0][1]];
+ function include([x,y]){bounds[0]=Math.min(bounds[0],x);bounds[2]=Math.max(bounds[2],x);bounds[3]=Math.max(bounds[3],y)}
+ for(let i=0;i<pts.length-1;i++){
+  let [x,a]=pts[i],b=pts[i+1][1],h=a*(d*d+b*(b-a))/(a*d+Math.sqrt(a*b*(d*d+(a-b)**2))),r=(a*a+h*h)/(2*a);
+  rings.push([x+h,r]);include([x+h,0]);if(!spiral){include([x+h-r,0]);include([x+h+r,2*r])}
+ }
+ if(spiral)buildCurve(include);
+ $('step').max=ns.length-1;$('step').value=ns.length-1;$('step').disabled=ns.length===1;
+ $('stats').textContent=(ns.length-1)+' passos   ·   Máximo '+peak+'   ·   Escala '+(log?'logarítmica':'linear');
+ $('seq').textContent=ns.join(' → ');fit();
+}
+
+function fit(){$('zoom').value=0;draw();$('view').scrollTo(0,0)}
+function draw(){
+ const end=+$('step').value,view=$('view'),z=2**+$('zoom').value,W=Math.max(340,view.clientWidth*z,$("coords").checked?Math.min(ns.length*36,50000):0),H=view.clientHeight*z;
+ let [left,,right,top]=bounds,s=Math.min((W-80)/(right-left),(H-140)/top),X=x=>W/2+(x-(left+right)/2)*s,Y=y=>H/2-30+top*s/2-y*s;
+ let svg=$('plot');svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',[0,0,W,H].join(' '));
+ let out=['<rect width="100%" height="100%" fill="white"/>'];
+ function line(x,y,u,v,dash=false){out.push('<path d="M'+x+' '+y+'L'+u+' '+v+'" stroke="'+(dash?'#abb7b8':'#67787b')+'" '+(dash?'stroke-dasharray="4 5"':'')+'/>')}
+ function dot(x,y,r,c,title){out.push('<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"><title>'+title+'</title></circle>')}
+ function label(x,y,t,c='#1a3036'){out.push('<text x="'+x+'" y="'+y+'" font-family="Arial,sans-serif" font-size="13" text-anchor="middle" fill="'+c+'">'+t+'</text>')}
+ line(14,Y(0),W-14,Y(0));line(X(0),14,X(0),Y(0)+5);
+ let stride=Math.max(1,Math.ceil(58/(d*s)));
+ for(let k=0;k<=end;k+=stride){let x=X(k*d);if($('guides').checked)line(x,Y(0),x,Y(pts[k][1]),true);label(x,Y(0)+19,k*d,'#53686b')}
+ out.push('<g fill="none" stroke="#e23324" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">');
+ if(spiral){
+  let xy=p=>X(p[0])+' '+Y(p[1]);
+  out.push('<path d="M'+xy(pts[0]));
+  for(let i=0;i<end;i++)for(let seg of paths[i])out.push(' C'+seg.map(xy).join(' '));
+  out.push('"/>');
+ }else for(let i=0;i<end;i++){
+  let [x,r]=rings[i];out.push('<circle cx="'+X(x)+'" cy="'+Y(r)+'" r="'+r*s+'"><title>Passo '+i+' → '+(i+1)+' | Centro ('+x.toFixed(4)+', '+r.toFixed(4)+') | Raio '+r.toFixed(4)+'</title></circle>')
+ }
+ out.push('</g>');
+ const marks=[],fmt=n=>String(+n.toFixed(4));
+ function mark(kind,i,a,b,color){
+  let txt=kind+i+' ('+fmt(a)+', '+(kind==='P'&&!log?ns[i]:fmt(b))+')';
+  marks.push({kind,x:X(a),y:Y(b),txt,color,title:txt+(kind==='P'?' · n = '+ns[i]:'')});
+ }
+ if($('dots').checked)for(let i=0;i<=end;i++)mark('P',i,...pts[i],'#142b31');
+ for(let i=0;i<end;i++){
+  let [x,r]=rings[i];
+  if($('tangent').checked)mark('T',i,x,0,'#007569');
+  if(!spiral&&$('centers').checked)mark('C',i,x,r,'#644594');
+ }
+ let lo=0,hi=H,boxes=[],rows=new Map();
+ function occupy(row,l,r){if(!rows.has(row))rows.set(row,[]);rows.get(row).push([l,r])}
+ for(let {x,y} of marks)for(let j=Math.floor((y-14)/21);j<=Math.ceil((y+14)/21);j++)if(Math.abs(j*21-y)<16)occupy(j,x-7,x+7);
+ if($('coords').checked)for(let {kind,x,y,txt,color} of marks){
+  const below=kind==='T',half=txt.length*3.7+6,cx=Math.max(half+4,Math.min(W-half-4,x));
+  let j=below?Math.ceil((y+34)/21):Math.floor((y-17)/21);
+  while(rows.get(j)?.some(([l,r])=>cx+half+3>l&&cx-half-3<r))j+=below?1:-1;
+  occupy(j,cx-half,cx+half);
+  let cy=j*21;lo=Math.min(lo,cy-14);hi=Math.max(hi,cy+14);
+  out.push('<path d="M'+x+' '+y+'L'+cx+' '+cy+'" stroke="'+color+'" opacity=".55" fill="none"/>');
+  boxes.push('<g data-label="'+kind+'"><rect x="'+(cx-half)+'" y="'+(cy-9)+'" width="'+(2*half)+'" height="18" rx="4" fill="white" fill-opacity=".96"/><text x="'+cx+'" y="'+(cy+4)+'" font-family="monospace" font-size="12" font-weight="600" text-anchor="middle" fill="'+color+'">'+txt+'</text></g>');
+ }
+ out.push(...boxes);
+ for(let m of marks)dot(m.x,m.y,m.kind==='P'?4:3.5,m.color,m.title);
+ svg.setAttribute('height',hi-lo);svg.setAttribute('viewBox',[0,lo,W,hi-lo].join(' '));
+ out[0]='<rect y="'+lo+'" width="100%" height="100%" fill="white"/>';
+ svg.innerHTML=out.join('');$('status').textContent='Passo '+end+' de '+(ns.length-1)+'  ·  n = '+ns[end];
+ $('prev').disabled=!end;$('next').disabled=end===ns.length-1;
+}
+$('form').onsubmit=e=>{e.preventDefault();generate()};
+for(let el of document.querySelectorAll('select'))el.onchange=generate;
+for(let el of document.querySelectorAll('input[type=checkbox],#step'))el.oninput=draw;
+$('zoom').oninput=()=>{let v=$('view'),x=(v.scrollLeft+v.clientWidth/2)/v.scrollWidth,y=(v.scrollTop+v.clientHeight/2)/v.scrollHeight;draw();v.scrollTo(x*v.scrollWidth-v.clientWidth/2,y*v.scrollHeight-v.clientHeight/2)};
+$('fit').onclick=fit;
+for(let [id,delta] of [['prev',-1],['next',1]])$(id).onclick=()=>{$('step').value=+$('step').value+delta;draw()};
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('plot').outerHTML],{type:'image/svg+xml;charset=utf-8'}));a.download='Collatz-'+(spiral?'espirais':'circulos')+'-'+ns[0]+'-passo-'+$('step').value+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+generate();window.addEventListener('resize',draw);
+</script></html>

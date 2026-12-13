@@ -1,0 +1,70 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collatz · Hélice dos centros</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1ee;color:#152e35;font:15px/1.5 system-ui}main{width:min(1150px,95%);margin:26px auto}small{letter-spacing:2px;color:#ac4125;font-weight:bold}h1{font:38px Georgia;margin:6px 0 18px}form,footer,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}input,select,button{padding:8px;border:1px solid #bdccc9;border-radius:7px;font:inherit;color:inherit;background:white}button{cursor:pointer}form button{background:#134746;color:white}input[type=text]{width:122px}input[type=range]{accent-color:#ad4427;flex:1;min-width:100px}section{margin:16px 0;background:#0e242e;color:#ebf6fa;border-radius:14px;overflow:hidden}nav,footer{padding:12px 16px}nav button{color:#cce9e6;background:#193945;border-color:#38515b}nav button:hover{background:#265367}canvas{display:block;width:100%;height:clamp(360px,57vh,650px);touch-action:none;cursor:grab}footer{background:#183642}article{background:white;padding:14px 18px;border-radius:12px}#readout{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:bold}#err{color:#ac4125}span{white-space:nowrap}b{color:#aa4122}
+</style>
+<main><small>GEOMETRIA DE COLLATZ &nbsp; / &nbsp; 03</small><h1>Hélice dos centros</h1>
+<form id="form"><label>Início <input id="start" type="text" inputmode="numeric" value="3" maxlength="14"></label><label>Distância d <select id="d"><option value="2.5">2,5</option><option>1</option><option>4</option></select></label><label>Altura <select id="mode"><option>ln R</option><option>R</option><option>1 / n</option></select></label><label>Raio <select id="rad"><option>Crescente com z</option><option>Distância |x|</option><option>Fixo</option></select></label><label><input id="align" type="checkbox" checked> Alinhar ímpares a 120°</label><button>Desenhar</button></form><div id="err" role="alert"></div>
+<section><nav><button id="ob">3D</button><button id="top">Vista superior</button><button id="side">Perfil</button><span style="color:#ff9e71">● Ímpar</span><span style="color:#64d9d4">● Par</span><label><input id="labels" type="checkbox" checked> Centros</label></nav>
+<canvas id="plot" aria-label="Hélice dos centros. Arraste para girar."></canvas>
+<footer><button id="prev" style="color:#14363e">←</button><input id="step" type="range" min="0" aria-label="Centro selecionado"><button id="next" style="color:#14363e">→</button><output id="count"></output><label><input type="checkbox" id="trail"> Até o selecionado</label></footer></section>
+<article id="readout"></article><p>Arraste para girar. O ponto branco indica o centro selecionado. A altura é ajustada à janela. A linha tracejada cinza indica o eixo z. A guia laranja indica a direção de 120°. Na vista superior, os ímpares alinhados ficam na mesma semirreta.</p>
+<p><b>Crescente com z</b> abre a hélice de 15% a 100% do raio máximo conforme a altura vai do mínimo ao máximo da trajetória. Ao descer, a curva se fecha. <b>Distância |x|</b> usa o afastamento do centro plano em relação a x = 0, na escala linear do diagrama de círculos. <b>Fixo</b> recupera o cilindro original.</p>
+<details><summary>Como ler a hélice</summary><p>Para cada passo a → b, o centro plano é (kd + h, R), com h = a[d² + b(b − a)] / [ad + √(ab(d² + (a − b)²))] e R = (a² + h²)/(2a). Cada centro é representado por (ρ cos θ, ρ sen θ, z), com θ = 2πk + φ. O ângulo original é φ = 2 arctan(h/a). Com o alinhamento ativo, os ímpares usam φ = 2π/3 e coordenadas horizontais (−ρ/2, ρ√3/2). Essa projeção mantém as alturas e os dados planos originais. A altura padrão é ln R. Em 1/n, alturas próximas a zero representam inteiros grandes.</p><p>A interpolação usa ângulo crescente e variação cúbica suave de altura e raio. O número 1 encerra a trajetória e não gera outro círculo. Limite de 2.000 passos e 14 dígitos de entrada. Os inteiros são calculados com BigInt e a geometria usa aproximações de ponto flutuante.</p></details></main>
+<script>
+const $=id=>document.getElementById(id),cv=$('plot'),ctx=cv.getContext('2d'),pi=Math.PI;
+let points=[],az=-.65,el=.39,drag;
+function build(){
+ let raw=$('start').value.trim();if(!/^\d{1,14}$/.test(raw)||BigInt(raw)<1n){$('err').textContent='Use um inteiro positivo com até 14 dígitos.';return}
+ let n=BigInt(raw),d=+$('d').value,L=[];
+ while(n>1n&&L.length<2000){
+ let m=n%2n?3n*n+1n:n/2n,a=Number(n),b=Number(m),k=L.length,h=a*(d*d+b*(b-a))/(a*d+Math.sqrt(a*b*(d*d+(a-b)**2))),r=(a*a+h*h)/(2*a),t=2*pi*k+2*Math.atan(h/a);
+ L.push({n,m,x:k*d+h,h,r,t,z:[Math.log(r),r,1/a][$('mode').selectedIndex]});n=m
+ }
+ if(n!==1n){$('err').textContent='Limite de passos atingido. Mantido o gráfico anterior.';return}
+ $('err').textContent='';points=L;$('step').max=Math.max(0,L.length-1);$('step').value=$('step').max;draw()
+}
+const fmt=x=>Number(x.toPrecision(7)).toString();
+const fixed=2*pi/3;
+function draw(){
+ const aligned=$('align').checked;
+ points.forEach((p,i)=>{
+ p.base=2*Math.atan(p.h/Number(p.n));
+ p.lock=aligned&&p.n%2n===1n;
+ p.phi=p.lock?fixed:p.base;
+ p.theta=2*pi*i+p.phi;
+ });
+ let w=cv.clientWidth,h=cv.clientHeight,pix=window.devicePixelRatio||1;cv.width=w*pix;cv.height=h*pix;ctx.scale(pix,pix);
+ let k=+$('step').value,last=$('trail').checked?k:points.length-1,P=points[k];
+ $('step').disabled=points.length<2;$('prev').disabled=!k;$('next').disabled=k>=points.length-1;
+ $('count').textContent=P?'C'+k+' · '+points.length+' centros':'0 centros';
+ if(!P){$('readout').textContent='O valor inicial já é 1. Não há círculos.';return}
+ let zs=points.map(p=>p.z),lo=Math.min(...zs),hi=Math.max(...zs),Z=z=>hi===lo?0:2.5*((z-lo)/(hi-lo)-.5),scale=Math.min((w-72)/2.3,(h-58)/(2.3*Math.sin(el)+3.05*Math.cos(el)));
+ const mode=$('rad').selectedIndex,maxX=Math.max(1e-30,...points.map(p=>Math.abs(p.x))),cone=z=>hi===lo?1:.15+.85*(z+1.25)/2.5,grid=z=>mode===0?cone(z):1;
+ for(const p of points){p.rho=mode===0?cone(Z(p.z)):mode===1?Math.abs(p.x):1;p.u=mode===1?p.rho/maxX:p.rho}
+  $('readout').innerHTML='<b>C'+k+'</b> &nbsp; '+P.n+' → '+P.m+' &nbsp; · &nbsp; Centro plano ('+fmt(P.x)+', '+fmt(P.r)+') &nbsp; · &nbsp; h = '+fmt(P.h)+'<br>ρ = ' +fmt(P.rho)+' · Hélice ('+[P.rho*Math.cos(P.phi),P.rho*Math.sin(P.phi),P.z].map(fmt).join(', ')+') · Ângulo '+fmt(P.phi*180/pi)+'°'+(P.lock?' · Original '+fmt(P.base*180/pi)+'°':'');
+ function xy(t,z,r=1){return [w/2+scale*r*Math.cos(t+az),h/2-scale*(z*Math.cos(el)+r*Math.sin(t+az)*Math.sin(el))]}
+ function stroke(list,c,width){ctx.beginPath();list.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=c;ctx.lineWidth=width;ctx.stroke()}
+ for(let z of [-1.25,-.625,0,.625,1.25])stroke(Array.from({length:129},(_,j)=>xy(j*pi/64,z,grid(z))),'#34505c',1);
+ for(let i=0;i<8;i++)stroke([xy(i*pi/4,-1.25,grid(-1.25)),xy(i*pi/4,1.25)],'#28424e',1);
+ ctx.setLineDash([5,5]);stroke([xy(0,-1.5,0),xy(0,1.5,0)],'#aac5cf',1.2);ctx.setLineDash([]);
+ ctx.fillStyle='#cadfe5';ctx.font='13px system-ui';if(el<1.5){let [x,y]=xy(0,1.5,0);ctx.fillText('z',x+8,y);ctx.fillText(fmt(hi),10,20);ctx.fillText(fmt(lo),10,h-10)}
+ if(aligned&&points.some(p=>p.lock)){ctx.setLineDash([4,4]);stroke([xy(fixed,-1.25,mode===1?0:grid(-1.25)),xy(fixed,1.25)],'#ff9e71',1.6);ctx.setLineDash([])}
+ const color=p=>p.n%2n?'#ff9e71':'#64d9d4';
+ for(let i=0;i<last;i++){
+ let a=points[i],b=points[i+1],line=[];
+ for(let j=0;j<=100;j++){let s=j/100;line.push(xy(a.theta+(b.theta-a.theta)*s,Z(a.z+(b.z-a.z)*s*s*(3-2*s)),a.u+(b.u-a.u)*s*s*(3-2*s)))}
+ ctx.globalAlpha=i===k||i===k-1?1:last>20?.19:.72;stroke(line,color(a),i===k||i===k-1?2.8:1.55)
+ }
+ ctx.globalAlpha=1;
+ function dot(i){let p=points[i],[x,y]=xy(p.phi,Z(p.z),p.u);ctx.beginPath();ctx.arc(x,y,i===k?6:3.5,0,2*pi);ctx.fillStyle=i===k?'white':color(p);ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#0e242e';ctx.stroke();if($('labels').checked&&((last<12&&!(p.lock&&el>1.56))||i===k)){ctx.font='bold 13px system-ui';ctx.lineWidth=4;ctx.strokeText('C'+i,x+8,y-7);ctx.fillStyle= i===k?'white':color(p);ctx.fillText('C'+i,x+8,y-7)}}
+ for(let i=0;i<=last;i++)if(i!==k)dot(i);dot(k)
+}
+$('form').onsubmit=e=>{e.preventDefault();build()};$('mode').onchange=$('d').onchange=build;
+$('rad').onchange=$('align').onchange=$('step').oninput=$('trail').onchange=$('labels').onchange=draw;
+$('prev').onclick=()=>{$('step').value=+$('step').value-1;draw()};$('next').onclick=()=>{$('step').value=+$('step').value+1;draw()};
+for(let [id,a,e] of [['top',0,pi/2],['side',0,0],['ob',-.65,.39]])$(id).onclick=()=>{az=a;el=e;draw()};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,az,el]};
+cv.onpointermove=e=>{if(drag){az=drag[2]+(e.clientX-drag[0])*.01;el=Math.max(0,Math.min(pi/2,drag[3]+(e.clientY-drag[1])*.01));draw()}};
+cv.onlostpointercapture=()=>drag=null;window.addEventListener('resize',draw);build();
+</script></html>
